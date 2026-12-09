@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
+import { useToast } from "../../context/ToastContext";
 
 function AdminReports() {
+  const toast = useToast();
   const [reports, setReports] = useState([]);
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadReports = async (nextStatus = status) => {
+  const loadReports = useCallback(async (nextStatus) => {
     try {
       setLoading(true);
       setError("");
@@ -21,18 +23,21 @@ function AdminReports() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadReports("all");
-  }, []);
+    loadReports(status);
+  }, [loadReports, status]);
 
   const updateStatus = async (id, nextStatus) => {
     try {
       await api.patch(`/reports/${id}`, { status: nextStatus });
+      toast.success(`Report marked as ${nextStatus}.`);
       await loadReports(status);
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to update report.");
+      const msg = err.response?.data?.message || "Unable to update report.";
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -40,11 +45,11 @@ function AdminReports() {
     <main className="admin-dashboard container">
       <div className="admin-dashboard-header">
         <div>
-          <h1>Listing reports</h1>
+          <h1>Listing Reports</h1>
           <p>Review reports submitted by signed-in users.</p>
         </div>
         <Link to="/admin/dashboard" className="btn btn-outline">
-          Back to dashboard
+          Back to Dashboard
         </Link>
       </div>
 
@@ -54,10 +59,7 @@ function AdminReports() {
             key={item}
             type="button"
             className={`admin-filter ${status === item ? "active" : ""}`}
-            onClick={() => {
-              setStatus(item);
-              loadReports(item);
-            }}
+            onClick={() => setStatus(item)}
           >
             {item === "all" ? "All" : item}
           </button>
@@ -78,22 +80,30 @@ function AdminReports() {
               <div>
                 <h3>{report.property?.title || "Removed listing"}</h3>
                 <p>
-                  {report.reason} · {report.status}
+                  {report.reason} · <strong>{report.status}</strong>
                 </p>
                 {report.description && <p>{report.description}</p>}
                 <small>
                   Reported by {report.reporter?.fullName || "User"} ·{" "}
-                  {new Date(report.createdAt).toLocaleString()}
+                  {new Date(report.createdAt).toLocaleString("en-IN")}
                 </small>
               </div>
               <div className="report-actions">
                 {report.property?._id && (
-                  <Link to={`/properties/${report.property._id}`}>Open listing</Link>
+                  <Link to={`/admin/properties/${report.property._id}/review`}>
+                    Review listing
+                  </Link>
                 )}
-                <button type="button" onClick={() => updateStatus(report._id, "Reviewed")}>
+                <button
+                  type="button"
+                  onClick={() => updateStatus(report._id, "Reviewed")}
+                >
                   Mark reviewed
                 </button>
-                <button type="button" onClick={() => updateStatus(report._id, "Resolved")}>
+                <button
+                  type="button"
+                  onClick={() => updateStatus(report._id, "Resolved")}
+                >
                   Resolve
                 </button>
               </div>

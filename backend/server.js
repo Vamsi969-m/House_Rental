@@ -1,6 +1,8 @@
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
+const mongoose = require("mongoose");
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const authRoutes = require("./routes/authRoutes");
 const propertyRoutes = require("./routes/propertyRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -24,6 +26,17 @@ connectDB();
 // Test Route
 app.get("/", (req, res) => {
   res.send("House Rental Website Backend is Running!");
+});
+
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    mongodbConnected: mongoose.connection.readyState === 1,
+    googleAuthConfigured: Boolean(
+      process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID
+    ),
+    googleMapsConfigured: Boolean(process.env.GOOGLE_MAPS_API_KEY),
+  });
 });
 
 app.use("/api/properties", propertyRoutes);

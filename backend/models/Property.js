@@ -6,7 +6,7 @@ const propertySchema = new mongoose.Schema(
     // Owner Information
     owner: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: "House_Rental_User",
       required: true,
     },
 
@@ -248,6 +248,10 @@ const propertySchema = new mongoose.Schema(
   }
 );
 
-const Property = mongoose.model("Property", propertySchema);
+propertySchema.index({ approvalStatus: 1, availabilityStatus: 1, createdAt: -1 });
+propertySchema.index({ "address.city": 1, monthlyRent: 1, propertyType: 1 });
+propertySchema.index({ owner: 1, createdAt: -1 });
 
-module.exports = Property;
+const House_Property = mongoose.model("House_Property", propertySchema);
+
+module.exports = House_Property;

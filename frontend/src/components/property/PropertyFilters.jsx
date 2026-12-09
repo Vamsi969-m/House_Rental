@@ -1,10 +1,13 @@
-import {
-  ChevronDown,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 
-const select = (id, label, value, onChange, options) => (
+const rentPresets = [
+  { label: "Under ₹10k", min: "", max: "10000" },
+  { label: "₹10k – ₹20k", min: "10000", max: "20000" },
+  { label: "₹20k – ₹35k", min: "20000", max: "35000" },
+  { label: "₹35k+", min: "35000", max: "" },
+];
+
+const renderSelect = (id, label, value, onChange, options) => (
   <div className="form-group" key={id}>
     <label htmlFor={id}>{label}</label>
     <div className="filter-select-wrap">
@@ -25,13 +28,43 @@ const select = (id, label, value, onChange, options) => (
   </div>
 );
 
-function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
+function PropertyFilters({
+  filters,
+  setFilters,
+  onSearch,
+  onReset,
+  onApplyPreset,
+}) {
   const updateFilter = (name, value) => {
     setFilters((previous) => ({
       ...previous,
       [name]: value,
     }));
   };
+
+  const activeChips = Object.entries(filters)
+    .filter(([key, value]) => {
+      if (!value) return false;
+      if (key === "availability" && value === "Available") return false;
+      return true;
+    })
+    .map(([key, value]) => {
+      const labels = {
+        q: `Search: "${value}"`,
+        city: `Location: ${value}`,
+        area: `Locality: ${value}`,
+        propertyType: `Type: ${value}`,
+        minRent: `Min ₹${Number(value).toLocaleString("en-IN")}`,
+        maxRent: `Max ₹${Number(value).toLocaleString("en-IN")}`,
+        bedrooms: `${value}+ Beds`,
+        bathrooms: `${value}+ Baths`,
+        furnishing: value,
+        parking: `Parking: ${value}`,
+        tenantPreference: `For: ${value}`,
+        availability: `Status: ${value}`,
+      };
+      return { key, label: labels[key] || `${key}: ${value}` };
+    });
 
   return (
     <form
@@ -48,12 +81,45 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
         <div>
           <h3>Find Your Property</h3>
           <p>
-            Search by city, locality, area, or PIN code, then refine rent and home details.
+            Search by keyword, city, locality, or PIN code, then refine rent
+            and home details.
           </p>
         </div>
       </div>
 
+      <div className="rent-preset-bar" aria-label="Quick rent budget filters">
+        <span className="rent-preset-label">Quick Budget:</span>
+        {rentPresets.map((preset) => {
+          const isActive =
+            String(filters.minRent || "") === preset.min &&
+            String(filters.maxRent || "") === preset.max;
+
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              className={`rent-preset-chip ${isActive ? "active" : ""}`}
+              onClick={() => onApplyPreset(preset.min, preset.max)}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="filters-grid">
+        <div className="form-group">
+          <label htmlFor="property-filter-q">Keyword Search</label>
+          <input
+            className="form-control"
+            id="property-filter-q"
+            type="text"
+            placeholder="e.g. balcony, metro, villa"
+            value={filters.q}
+            onChange={(event) => updateFilter("q", event.target.value)}
+          />
+        </div>
+
         <div className="form-group">
           <label htmlFor="property-filter-city">Location</label>
           <input
@@ -78,7 +144,7 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           />
         </div>
 
-        {select(
+        {renderSelect(
           "property-filter-type",
           "Property Type",
           filters.propertyType,
@@ -122,7 +188,7 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           />
         </div>
 
-        {select(
+        {renderSelect(
           "property-filter-bedrooms",
           "Bedrooms",
           filters.bedrooms,
@@ -136,7 +202,7 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           ]
         )}
 
-        {select(
+        {renderSelect(
           "property-filter-bathrooms",
           "Bathrooms",
           filters.bathrooms,
@@ -149,7 +215,7 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           ]
         )}
 
-        {select(
+        {renderSelect(
           "property-filter-furnishing",
           "Furnishing",
           filters.furnishing,
@@ -162,7 +228,34 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           ]
         )}
 
-        {select(
+        {renderSelect(
+          "property-filter-parking",
+          "Parking",
+          filters.parking,
+          (value) => updateFilter("parking", value),
+          [
+            { value: "", label: "Any" },
+            { value: "Bike", label: "Bike" },
+            { value: "Car", label: "Car" },
+            { value: "Both", label: "Both" },
+          ]
+        )}
+
+        {renderSelect(
+          "property-filter-tenant",
+          "Tenant Preference",
+          filters.tenantPreference,
+          (value) => updateFilter("tenantPreference", value),
+          [
+            { value: "", label: "Any" },
+            { value: "Family", label: "Family" },
+            { value: "Bachelors", label: "Bachelors" },
+            { value: "Working Professionals", label: "Working Professionals" },
+            { value: "Students", label: "Students" },
+          ]
+        )}
+
+        {renderSelect(
           "property-filter-availability",
           "Availability",
           filters.availability,
@@ -175,6 +268,27 @@ function PropertyFilters({ filters, setFilters, onSearch, onReset }) {
           ]
         )}
       </div>
+
+      {activeChips.length > 0 && (
+        <div className="active-filter-chips">
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              className="active-filter-chip"
+              onClick={() => {
+                const resetValue = chip.key === "availability" ? "Available" : "";
+                const next = { ...filters, [chip.key]: resetValue };
+                setFilters(next);
+                onSearch(next);
+              }}
+            >
+              {chip.label}
+              <X size={13} />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="filter-actions">
         <button type="submit" className="btn btn-primary">

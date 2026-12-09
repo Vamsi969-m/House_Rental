@@ -1,13 +1,10 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-
 import {
   ArrowLeft,
   CheckCircle,
   XCircle,
   MapPin,
-  IndianRupee,
   BedDouble,
   Bath,
   User,
@@ -17,76 +14,67 @@ import {
 
 import api from "../../services/api";
 import PropertyMap from "../../components/map/PropertyMap";
+import { useToast } from "../../context/ToastContext";
+import ConfirmModal from "../../components/common/ConfirmModal";
 
 function AdminPropertyReview() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [property, setProperty] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [pendingAction, setPendingAction] = useState(null);
 
   useEffect(() => {
+    let active = true;
+
     const fetchProperty = async () => {
       try {
         setLoading(true);
-
-        const response = await api.get(
-          `/properties/admin/${id}`
-        );
-
-        setProperty(
-          response.data.property || response.data
-        );
-
+        const response = await api.get(`/properties/admin/${id}`);
+        if (active) {
+          setProperty(response.data.property || response.data);
+        }
       } catch (err) {
-        setError(
-          err.response?.data?.message ||
-          "Unable to load property details."
-        );
+        if (active) {
+          setError(
+            err.response?.data?.message || "Unable to load property details."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchProperty();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  const handleApproval = async (action) => {
-    const rejectionReason =
-      action === "reject"
-        ? window.prompt("Enter a reason for rejecting this property:")
-        : undefined;
-
-    if (action === "reject" && !rejectionReason?.trim()) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} this property?`
-    );
-
-    if (!confirmed) return;
-
+  const executeApproval = async (reason) => {
+    if (!pendingAction) return;
     try {
       setProcessing(true);
 
       await api.patch(
-        `/properties/admin/${id}/${action}`,
-        action === "reject"
-          ? { rejectionReason: rejectionReason.trim() }
-          : undefined
+        `/properties/admin/${id}/${pendingAction}`,
+        pendingAction === "reject" ? { rejectionReason: reason } : undefined
       );
 
-      alert(`Property ${action}d successfully!`);
-
+      toast.success(
+        `Property ${
+          pendingAction === "approve" ? "approved" : "rejected"
+        } successfully.`
+      );
+      setPendingAction(null);
       navigate("/admin/dashboard");
-
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-        `Unable to ${action} property.`
+      toast.error(
+        err.response?.data?.message || `Unable to ${pendingAction} property.`
       );
     } finally {
       setProcessing(false);
@@ -105,8 +93,8 @@ function AdminPropertyReview() {
     return (
       <div className="container admin-review-loading">
         <p>{error || "Property not found."}</p>
-
         <button
+          type="button"
           className="btn btn-outline"
           onClick={() => navigate("/admin/dashboard")}
         >
@@ -118,38 +106,24 @@ function AdminPropertyReview() {
 
   const address = property.address || {};
   const owner = property.owner || {};
-
+  const location = property.location || {};
   const images = property.images || [];
 
-  const coverImage =
-    images.find((image) => image.isCover) ||
-    images[0];
-
+  const coverImage = images.find((image) => image.isCover) || images[0];
   const approvalStatus = (
     property.approvalStatus ||
     property.status ||
     "pending"
   ).toLowerCase();
 
-  const ownerName =
-    owner.fullName ||
-    property.ownerName ||
-    "Not available";
-
-  const ownerPhone =
-    owner.phone ||
-    property.ownerPhone ||
-    "Not available";
-
-  const ownerEmail =
-    owner.email ||
-    property.ownerEmail ||
-    "Not available";
+  const ownerName = owner.fullName || property.ownerName || "Not available";
+  const ownerPhone = owner.phone || property.ownerPhone || "Not available";
+  const ownerEmail = owner.email || property.ownerEmail || "Not available";
 
   return (
     <div className="admin-review-page container">
-
       <button
+        type="button"
         className="btn btn-outline admin-review-back"
         onClick={() => navigate("/admin/dashboard")}
       >
@@ -160,7 +134,7 @@ function AdminPropertyReview() {
       <div className="admin-review-header">
         <div>
           <h1>Property Review</h1>
-          <p>Review the owner's property submission.</p>
+          <p>Review the owner&apos;s property submission.</p>
         </div>
 
         <span className={`admin-status ${approvalStatus}`}>
@@ -169,141 +143,103 @@ function AdminPropertyReview() {
       </div>
 
       {/* Property Gallery */}
-
       <section className="admin-review-card">
-
         <h2>Property Images</h2>
-
         {images.length > 0 ? (
           <div className="admin-review-gallery">
-
             {coverImage && (
               <img
                 className="admin-review-cover"
                 src={
-                  typeof coverImage === "string"
-                    ? coverImage
-                    : coverImage.url
+                  typeof coverImage === "string" ? coverImage : coverImage.url
                 }
                 alt={property.title}
               />
             )}
 
             <div className="admin-review-thumbnails">
-
               {images.map((image, index) => (
                 <img
                   key={index}
-                  src={
-                    typeof image === "string"
-                      ? image
-                      : image.url
-                  }
+                  src={typeof image === "string" ? image : image.url}
                   alt={`Property ${index + 1}`}
                 />
               ))}
-
             </div>
-
           </div>
         ) : (
           <p>No images uploaded.</p>
         )}
-
       </section>
 
       {/* Property Information */}
-
       <section className="admin-review-card">
-
         <h2>{property.title}</h2>
-
-        <p className="admin-review-description">
-          {property.description}
-        </p>
+        <p className="admin-review-description">{property.description}</p>
 
         <div className="admin-review-features">
-
           <div>
             <BedDouble size={20} />
             <span>{property.bedrooms ?? 0} Bedrooms</span>
           </div>
-
           <div>
             <Bath size={20} />
             <span>{property.bathrooms ?? 0} Bathrooms</span>
           </div>
-
           <div>
             <MapPin size={20} />
             <span>{property.propertyType || "Not specified"}</span>
           </div>
-
         </div>
-
       </section>
 
       {/* Rental Information */}
-
       <section className="admin-review-card">
-
         <h2>Rental Information</h2>
-
         <div className="admin-review-info-grid">
-
           <div>
             <span>Monthly Rent</span>
             <strong>
               ₹{Number(property.monthlyRent || 0).toLocaleString("en-IN")}
             </strong>
           </div>
-
           <div>
             <span>Security Deposit</span>
             <strong>
               ₹{Number(property.securityDeposit || 0).toLocaleString("en-IN")}
             </strong>
           </div>
-
           <div>
             <span>Maintenance</span>
             <strong>
               ₹{Number(property.maintenanceCharge || 0).toLocaleString("en-IN")}
             </strong>
           </div>
-
           <div>
             <span>Furnishing</span>
             <strong>{property.furnishing || "Not specified"}</strong>
           </div>
-
           <div>
             <span>Parking</span>
             <strong>{property.parking || "Not specified"}</strong>
           </div>
-
           <div>
             <span>Availability</span>
             <strong>{property.availabilityStatus || "Not specified"}</strong>
           </div>
-
         </div>
-
       </section>
 
-      {/* Address */}
-
+      {/* Address & Map */}
       <section className="admin-review-card">
-
-        <h2>Property Address</h2>
-
+        <h2>Property Address &amp; Map</h2>
         <div className="admin-review-address">
           {[
             address.houseNumber,
             address.street,
             address.area,
             address.landmark,
-            address.villageTown,
+            address.villageOrTown,
             address.city,
             address.district,
             address.state,
@@ -315,36 +251,28 @@ function AdminPropertyReview() {
         </div>
 
         <PropertyMap
-          latitude={property.latitude}
-          longitude={property.longitude}
+          latitude={location.latitude ?? property.latitude}
+          longitude={location.longitude ?? property.longitude}
           title={property.title}
         />
-
       </section>
 
       {/* Owner Information */}
-
       <section className="admin-review-card">
-
         <h2>Owner Information</h2>
-
         <div className="admin-review-owner-info">
-
           <p>
             <User size={18} />
             <strong>{ownerName}</strong>
           </p>
-
           <p>
             <Phone size={18} />
             {ownerPhone}
           </p>
-
           <p>
             <Mail size={18} />
             {ownerEmail}
           </p>
-
           {property.ownerAlternatePhone && (
             <p>
               <Phone size={18} />
@@ -352,50 +280,58 @@ function AdminPropertyReview() {
               <span> (Alternate)</span>
             </p>
           )}
-
         </div>
-
       </section>
 
       {/* Admin Actions */}
-
       {approvalStatus === "pending" && (
-
         <section className="admin-review-actions">
-
           <h2>Review Decision</h2>
-
-          <p>
-            Verify the submitted information before making
-            your decision.
-          </p>
+          <p>Verify the submitted information before making your decision.</p>
 
           <div>
-
             <button
+              type="button"
               className="admin-approve-button"
               disabled={processing}
-              onClick={() => handleApproval("approve")}
+              onClick={() => setPendingAction("approve")}
             >
               <CheckCircle size={18} />
               Approve Property
             </button>
 
             <button
+              type="button"
               className="admin-reject-button"
               disabled={processing}
-              onClick={() => handleApproval("reject")}
+              onClick={() => setPendingAction("reject")}
             >
               <XCircle size={18} />
               Reject Property
             </button>
-
           </div>
-
         </section>
-
       )}
 
+      <ConfirmModal
+        open={Boolean(pendingAction)}
+        title={
+          pendingAction === "approve" ? "Approve Property" : "Reject Property"
+        }
+        message={
+          pendingAction === "approve"
+            ? `Approve "${property.title}" and publish it to RentNest?`
+            : `Provide a rejection reason for "${property.title}".`
+        }
+        confirmLabel={pendingAction === "approve" ? "Approve" : "Reject"}
+        variant={pendingAction === "approve" ? "primary" : "danger"}
+        requireInput={pendingAction === "reject"}
+        inputLabel="Rejection Reason *"
+        inputPlaceholder="Explain what the owner needs to fix..."
+        loading={processing}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={executeApproval}
+      />
     </div>
   );
 }

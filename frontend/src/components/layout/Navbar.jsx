@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -21,9 +20,13 @@ import {
   Home,
   KeyRound,
   Layers,
+  PlusCircle,
+  Scale,
+  Flag,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import { getCompareIds } from "../../utils/compare";
 
 const propertyCategories = [
   {
@@ -47,6 +50,11 @@ const propertyCategories = [
     icon: Layers,
   },
   {
+    name: "PG",
+    description: "Shared & student accommodations",
+    icon: Building2,
+  },
+  {
     name: "Other",
     description: "Explore more kinds of properties",
     icon: Building2,
@@ -56,11 +64,25 @@ const propertyCategories = [
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [compareCount, setCompareCount] = useState(() => getCompareIds().length);
 
   const { user, isAuthenticated, logout } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    const syncCompare = () => {
+      setCompareCount(getCompareIds().length);
+    };
+
+    window.addEventListener("rentnest:compare-updated", syncCompare);
+    window.addEventListener("storage", syncCompare);
+    return () => {
+      window.removeEventListener("rentnest:compare-updated", syncCompare);
+      window.removeEventListener("storage", syncCompare);
+    };
+  }, []);
 
   const isPropertiesRoute =
     location.pathname === "/properties" ||
@@ -88,9 +110,7 @@ function Navbar() {
 
   return (
     <nav className="navbar" aria-label="Main navigation">
-
       <div className="container navbar-container">
-
         <Link to="/" className="navbar-brand" onClick={closeMenu}>
           <span className="navbar-brand-icon">
             <Building2 size={23} />
@@ -167,39 +187,46 @@ function Navbar() {
 
               {propertyCategories.map((category) => {
                 const Icon = category.icon;
-                const isSelected =
-                  selectedPropertyType === category.name;
+                const isSelected = selectedPropertyType === category.name;
 
                 return (
-                <button
-                  type="button"
-                  key={category.name}
-                  className={`navbar-dropdown-option ${
-                    isSelected ? "selected" : ""
-                  }`}
-                  aria-pressed={isSelected}
-                  onClick={() => handleCategorySelect(category.name)}
-                >
-                  <span className="navbar-category-icon">
-                    <Icon size={18} />
-                  </span>
-                  <span className="navbar-category-copy">
-                    <strong>{category.name}</strong>
-                    <small>{category.description}</small>
-                  </span>
-                  {isSelected ? (
-                    <Check size={17} className="navbar-category-check" />
-                  ) : (
-                    <ChevronRight
-                      size={16}
-                      className="navbar-category-arrow"
-                    />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    key={category.name}
+                    className={`navbar-dropdown-option ${
+                      isSelected ? "selected" : ""
+                    }`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleCategorySelect(category.name)}
+                  >
+                    <span className="navbar-category-icon">
+                      <Icon size={18} />
+                    </span>
+                    <span className="navbar-category-copy">
+                      <strong>{category.name}</strong>
+                      <small>{category.description}</small>
+                    </span>
+                    {isSelected ? (
+                      <Check size={17} className="navbar-category-check" />
+                    ) : (
+                      <ChevronRight
+                        size={16}
+                        className="navbar-category-arrow"
+                      />
+                    )}
+                  </button>
                 );
               })}
             </div>
           </div>
+
+          {compareCount > 0 && (
+            <NavLink to="/compare" onClick={closeMenu} className="nav-compare-link">
+              <Scale size={16} />
+              Compare
+              <span className="nav-badge">{compareCount}</span>
+            </NavLink>
+          )}
 
           {!isAuthenticated && (
             <>
@@ -220,23 +247,29 @@ function Navbar() {
           {isAuthenticated && (
             <>
               {user?.role === "owner" && (
-                <NavLink
-                  to="/owner/dashboard"
-                  onClick={closeMenu}
-                >
-                  <LayoutDashboard size={17} />
-                  Dashboard
-                </NavLink>
+                <>
+                  <NavLink to="/owner/dashboard" onClick={closeMenu}>
+                    <LayoutDashboard size={17} />
+                    Dashboard
+                  </NavLink>
+                  <NavLink to="/owner/add-property" onClick={closeMenu}>
+                    <PlusCircle size={17} />
+                    List Property
+                  </NavLink>
+                </>
               )}
 
               {user?.role === "admin" && (
-                <NavLink
-                  to="/admin/dashboard"
-                  onClick={closeMenu}
-                >
-                  <LayoutDashboard size={17} />
-                  Admin Dashboard
-                </NavLink>
+                <>
+                  <NavLink to="/admin/dashboard" onClick={closeMenu}>
+                    <LayoutDashboard size={17} />
+                    Admin
+                  </NavLink>
+                  <NavLink to="/admin/reports" onClick={closeMenu}>
+                    <Flag size={16} />
+                    Reports
+                  </NavLink>
+                </>
               )}
 
               <NavLink to="/favorites" onClick={closeMenu}>
@@ -244,12 +277,26 @@ function Navbar() {
                 Favorites
               </NavLink>
 
-              <span className="navbar-user">
-                <User size={17} />
+              <NavLink
+                to="/profile"
+                onClick={closeMenu}
+                className="navbar-user"
+                title="View Profile & Sent Inquiries"
+              >
+                {user?.profilePhoto ? (
+                  <img
+                    src={user.profilePhoto}
+                    alt={user.fullName}
+                    className="navbar-avatar"
+                  />
+                ) : (
+                  <User size={17} />
+                )}
                 <span>{user?.fullName || "Account"}</span>
-              </span>
+              </NavLink>
 
               <button
+                type="button"
                 className="btn btn-outline navbar-logout"
                 onClick={handleLogout}
               >
@@ -258,11 +305,8 @@ function Navbar() {
               </button>
             </>
           )}
-
         </div>
-
       </div>
-
     </nav>
   );
 }

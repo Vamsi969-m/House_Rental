@@ -75,6 +75,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
+      window.dispatchEvent(new Event("rentnest:unauthorized"));
     }
 
     return Promise.reject(error);

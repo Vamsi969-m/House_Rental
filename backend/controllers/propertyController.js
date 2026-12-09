@@ -1,6 +1,32 @@
 
 const Property = require("../models/Property");
+const House_Inquiry = require("../models/Inquiry");
+const House_Report = require("../models/Report");
 const cloudinary = require("../services/cloudinaryService");
+
+const deleteCloudinaryImages = async (images = []) => {
+  const publicIds = images
+    .map((image) => image?.publicId)
+    .filter((id) => typeof id === "string" && id.trim().length > 0);
+
+  if (publicIds.length === 0) {
+    return;
+  }
+
+  await Promise.allSettled(
+    publicIds.map((publicId) => cloudinary.uploader.destroy(publicId))
+  );
+};
+
+const normalizeBoolean = (value, fallback = false) => {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes"].includes(normalized)) return true;
+    if (["false", "0", "no"].includes(normalized)) return false;
+  }
+  return fallback;
+};
 
 const uploadPropertyImage = (file) =>
   new Promise((resolve, reject) => {
@@ -150,10 +176,22 @@ const createProperty = async (req, res) => {
 
     furnishing = normalizeFurnishing(furnishing);
     electricity = normalizeElectricity(electricity);
+    isNegotiable = normalizeBoolean(isNegotiable, false);
 
     if (electricity === null) {
       return res.status(400).json({
         message: "Invalid electricity availability",
+      });
+    }
+
+    const contactPhone = String(
+      req.user.phone || req.body.ownerPhone || ""
+    ).trim();
+
+    if (!contactPhone) {
+      return res.status(400).json({
+        message:
+          "Please add a contact phone number in your profile before listing a property",
       });
     }
 
@@ -229,7 +267,7 @@ const createProperty = async (req, res) => {
 
       // Owner information comes from the logged-in account
       ownerName: req.user.fullName,
-      ownerPhone: req.user.phone,
+      ownerPhone: contactPhone,
       ownerEmail: req.user.email,
       ownerAlternatePhone,
 
@@ -322,9 +360,30 @@ const getAllProperties = async (req, res) => {
       propertyType,
       furnishing,
       parking,
+      tenantPreference,
       availability,
+      north,
+      south,
+      east,
+      west,
+      page,
+      limit,
       sort,
     } = req.query;
+
+    if (
+      minRent !== undefined &&
+      minRent !== "" &&
+      maxRent !== undefined &&
+      maxRent !== "" &&
+      Number.isFinite(Number(minRent)) &&
+      Number.isFinite(Number(maxRent)) &&
+      Number(minRent) > Number(maxRent)
+    ) {
+      return res.status(400).json({
+        message: "Minimum rent cannot be greater than maximum rent",
+      });
+    }
 
     const filter = {
       approvalStatus: "Approved",
@@ -339,6 +398,9 @@ const getAllProperties = async (req, res) => {
     if (propertyType) filter.propertyType = propertyType;
     if (furnishing) filter.furnishing = furnishing;
     if (parking) filter.parking = parking;
+    if (tenantPreference && tenantPreference !== "Any") {
+      filter.tenantPreference = tenantPreference;
+    }
     if (pinCode) filter["address.pinCode"] = String(pinCode).trim();
 
     if (state) {
@@ -407,6 +469,25 @@ const getAllProperties = async (req, res) => {
       }
     }
 
+    if (
+      north !== undefined &&
+      south !== undefined &&
+      east !== undefined &&
+      west !== undefined &&
+      [north, south, east, west].every(
+        (v) => v !== "" && Number.isFinite(Number(v))
+      )
+    ) {
+      filter["location.latitude"] = {
+        $gte: Number(south),
+        $lte: Number(north),
+      };
+      filter["location.longitude"] = {
+        $gte: Number(west),
+        $lte: Number(east),
+      };
+    }
+
     const sortOptions = {
       lowest: { monthlyRent: 1 },
       highest: { monthlyRent: -1 },
@@ -414,13 +495,35 @@ const getAllProperties = async (req, res) => {
       latest: { createdAt: -1 },
     };
 
-    const properties = await Property.find(filter)
-      .populate("owner", "fullName email phone profilePhoto")
-      .sort(sortOptions[sort] || sortOptions.latest);
+    const sortQuery = sortOptions[sort] || sortOptions.latest;
+    const usePagination = page !== undefined || limit !== undefined;
+    const parsedPage = Math.max(1, Number(page) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, Number(limit) || 12));
+
+    let properties;
+    let totalProperties;
+
+    if (usePagination) {
+      totalProperties = await Property.countDocuments(filter);
+      properties = await Property.find(filter)
+        .populate("owner", "fullName email phone profilePhoto")
+        .sort(sortQuery)
+        .skip((parsedPage - 1) * parsedLimit)
+        .limit(parsedLimit);
+    } else {
+      properties = await Property.find(filter)
+        .populate("owner", "fullName email phone profilePhoto")
+        .sort(sortQuery);
+      totalProperties = properties.length;
+    }
 
     res.status(200).json({
       message: "Properties retrieved successfully",
-      totalProperties: properties.length,
+      totalProperties,
+      page: usePagination ? parsedPage : 1,
+      totalPages: usePagination
+        ? Math.max(1, Math.ceil(totalProperties / parsedLimit))
+        : 1,
       properties,
     });
   } catch (error) {
@@ -523,7 +626,12 @@ const deleteProperty = async (req, res) => {
       });
     }
 
-    await property.deleteOne();
+    await deleteCloudinaryImages(property.images);
+    await Promise.all([
+      House_Inquiry.deleteMany({ property: property._id }),
+      House_Report.deleteMany({ property: property._id }),
+      property.deleteOne(),
+    ]);
 
     return res.status(200).json({
       message: "Property deleted successfully",
@@ -591,6 +699,10 @@ const updateProperty = async (req, res) => {
     } = req.body;
 
     furnishing = normalizeFurnishing(furnishing);
+
+    if (isNegotiable !== undefined) {
+      isNegotiable = normalizeBoolean(isNegotiable, property.isNegotiable);
+    }
 
     if (electricity !== undefined) {
       electricity = normalizeElectricity(electricity);
@@ -713,6 +825,8 @@ const updateProperty = async (req, res) => {
       }
     }
 
+    let removedImages = [];
+
     if (
       existingImageUrls !== undefined ||
       (req.files && req.files.length > 0)
@@ -732,6 +846,11 @@ const updateProperty = async (req, res) => {
             existingImageUrls.includes(image.url)
           )
         : property.images;
+      removedImages = existingImageUrls
+        ? property.images.filter(
+            (image) => !existingImageUrls.includes(image.url)
+          )
+        : [];
       const newImages = await Promise.all(
         (req.files || []).map((file) => uploadPropertyImage(file))
       );
@@ -775,6 +894,7 @@ const updateProperty = async (req, res) => {
     property.rejectionReason = "";
 
     const updatedProperty = await property.save();
+    await deleteCloudinaryImages(removedImages);
 
     res.status(200).json({
       message: "Property updated successfully. Waiting for admin approval.",
@@ -1035,7 +1155,12 @@ const adminDeleteProperty = async (req, res) => {
     }
 
     // Admin can delete any property
-    await Property.findByIdAndDelete(id);
+    await deleteCloudinaryImages(property.images);
+    await Promise.all([
+      House_Inquiry.deleteMany({ property: property._id }),
+      House_Report.deleteMany({ property: property._id }),
+      Property.findByIdAndDelete(id),
+    ]);
 
     return res.status(200).json({
       message: "Property deleted successfully by admin",

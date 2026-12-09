@@ -18,13 +18,25 @@ const userSchema = new mongoose.Schema(
 
     password: {
       type: String,
-      required: true,
       minlength: 6,
     },
 
     phone: {
       type: String,
-      required: true,
+      default: "",
+      trim: true,
+    },
+
+    googleId: {
+      type: String,
+      sparse: true,
+      unique: true,
+    },
+
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
     },
 
     role: {
@@ -46,7 +58,7 @@ const userSchema = new mongoose.Schema(
     favorites: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Property",
+        ref: "House_Property",
       },
     ],
   },
@@ -55,6 +67,6 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-const User = mongoose.model("User", userSchema);
+const House_Rental_User = mongoose.model("House_Rental_User", userSchema);
 
-module.exports = User;
+module.exports = House_Rental_User;

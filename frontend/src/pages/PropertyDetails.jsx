@@ -189,7 +189,7 @@ function PropertyDetails() {
 
   const mapsUrl =
     location &&
-    `https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=16/${location.latitude}/${location.longitude}`;
+    `https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`;
 
   return (
     <main className="property-details-page">
@@ -366,7 +366,7 @@ function PropertyDetails() {
                     rel="noreferrer"
                     className="directions-link"
                   >
-                    View Location on OpenStreetMap
+                    View Location on Google Maps
                   </a>
                 </>
               ) : (

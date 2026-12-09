@@ -4,17 +4,17 @@ const inquirySchema = new mongoose.Schema(
   {
     property: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Property",
+      ref: "House_Property",
       required: true,
     },
     tenant: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: "House_Rental_User",
       required: true,
     },
     owner: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: "House_Rental_User",
       required: true,
     },
     message: {
@@ -36,4 +36,4 @@ const inquirySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Inquiry", inquirySchema);
+module.exports = mongoose.model("House_Inquiry", inquirySchema);

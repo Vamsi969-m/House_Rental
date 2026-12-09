@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Building2, Heart } from "lucide-react";
 import api from "../services/api";
 import PropertyCard from "../components/property/PropertyCard";
 
@@ -10,25 +10,33 @@ function Favorites() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     const fetchFavorites = async () => {
       try {
         const response = await api.get("/users/favorites");
-        setProperties(response.data.properties || []);
+        if (active) {
+          setProperties(response.data.properties || []);
+        }
       } catch (err) {
-        setError(
-          err.response?.data?.message ||
-          "Unable to load favorite properties."
-        );
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              "Unable to load favorite properties."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchFavorites();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
-    <div className="container favorites-page">
+    <main className="container favorites-page">
       <div className="favorites-heading">
         <Heart size={28} color="#dc2626" />
         <div>
@@ -38,11 +46,19 @@ function Favorites() {
       </div>
 
       {loading ? (
-        <p>Loading favorites...</p>
+        <div className="dashboard-message">Loading favorites...</div>
       ) : error ? (
         <p className="error-message">{error}</p>
       ) : properties.length === 0 ? (
-        <p>You haven't saved any properties yet.</p>
+        <div className="dashboard-empty">
+          <Heart size={42} />
+          <h3>No Saved Properties Yet</h3>
+          <p>Tap the heart icon on any listing to save it here for quick access.</p>
+          <Link to="/properties" className="btn btn-primary">
+            <Building2 size={18} />
+            Browse Properties
+          </Link>
+        </div>
       ) : (
         <div className="properties-grid">
           {properties.map((property) => (
@@ -53,7 +69,7 @@ function Favorites() {
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }
 

@@ -1,21 +1,21 @@
-
 import { useState } from "react";
 import { Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import api from "../../services/api";
+import { useToast } from "../../context/ToastContext";
 
 function FavoriteButton({ property }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isFavoriteProperty, toggleFavorite } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
-
-  const [isFavorite, setIsFavorite] = useState(
-    Boolean(property.isFavorite)
-  );
   const [loading, setLoading] = useState(false);
+
+  const isFavorite =
+    Boolean(property.isFavorite) || isFavoriteProperty(property._id);
 
   const handleFavorite = async () => {
     if (!isAuthenticated) {
+      toast.info("Please login to save properties to favorites.");
       navigate("/login");
       return;
     }
@@ -24,18 +24,11 @@ function FavoriteButton({ property }) {
 
     try {
       setLoading(true);
-
-      if (isFavorite) {
-        await api.delete(`/users/favorites/${property._id}`);
-        setIsFavorite(false);
-      } else {
-        await api.post(`/users/favorites/${property._id}`);
-        setIsFavorite(true);
-      }
+      const added = await toggleFavorite(property._id);
+      toast.success(added ? "Saved to favorites." : "Removed from favorites.");
     } catch (error) {
-      alert(
-        error.response?.data?.message ||
-        "Unable to update favorites."
+      toast.error(
+        error.response?.data?.message || "Unable to update favorites."
       );
     } finally {
       setLoading(false);
@@ -47,7 +40,7 @@ function FavoriteButton({ property }) {
       type="button"
       onClick={handleFavorite}
       disabled={loading}
-      className="favorite-button"
+      className={`favorite-button ${isFavorite ? "active" : ""}`}
       aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
       title={isFavorite ? "Remove from favorites" : "Add to favorites"}
     >

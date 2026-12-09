@@ -1,6 +1,8 @@
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
 import {
   User,
   Mail,
@@ -15,8 +17,8 @@ import {
 
 function Register() {
   const navigate = useNavigate();
-
   const { register } = useAuth();
+  const toast = useToast();
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -28,8 +30,7 @@ function Register() {
   });
 
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] =
-    useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -44,80 +45,69 @@ function Register() {
     }));
   };
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  setError("");
-  setSuccess("");
+    setError("");
+    setSuccess("");
 
-  if (
-    !formData.fullName.trim() ||
-    !formData.email.trim() ||
-    !formData.phone.trim() ||
-    !formData.password
-  ) {
-    setError("Please fill in all required fields.");
-    return;
-  }
+    if (
+      !formData.fullName.trim() ||
+      !formData.email.trim() ||
+      !formData.phone.trim() ||
+      !formData.password
+    ) {
+      setError("Please fill in all required fields.");
+      return;
+    }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-    setError("Please enter a valid email address.");
-    return;
-  }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
 
-  if (!/^\d{10}$/.test(formData.phone)) {
-    setError("Enter a valid 10-digit mobile number.");
-    return;
-  }
+    if (!/^\d{10}$/.test(formData.phone)) {
+      setError("Enter a valid 10-digit mobile number.");
+      return;
+    }
 
-  if (formData.password.length < 6) {
-    setError("Password must contain at least 6 characters.");
-    return;
-  }
+    if (formData.password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
 
-  if (formData.password !== formData.confirmPassword) {
-    setError("Passwords do not match.");
-    return;
-  }
+    if (formData.password !== formData.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
-  try {
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    const newUser = await register({
-      fullName: formData.fullName.trim(),
-      email: formData.email.trim().toLowerCase(),
-      phone: formData.phone.trim(),
-      password: formData.password,
-      role: formData.role,
-    });
+      const newUser = await register({
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
+        password: formData.password,
+        role: formData.role,
+      });
 
-    setSuccess("Account created successfully!");
+      setSuccess("Account created successfully!");
+      toast.success("Account created successfully!");
 
-    setTimeout(() => {
-      navigate(
-        newUser.role === "owner"
-          ? "/owner/dashboard"
-          : "/"
-      );
-    }, 1000);
-
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setLoading(false);
-  }
-};
-
+      navigate(newUser.role === "owner" ? "/owner/dashboard" : "/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <main className="auth-page">
-
       <div className="auth-container">
-
         {/* Left Side Information */}
-
         <div className="auth-information">
-
           <div className="auth-brand">
             <Building2 size={30} />
             <h2>
@@ -128,8 +118,8 @@ const handleSubmit = async (e) => {
           <h1>Find Your Place. Start Your Journey.</h1>
 
           <p>
-            Create your RentNest account to explore rental
-            properties or list your property for potential tenants.
+            Create your RentNest account to explore rental properties or list
+            your property for potential tenants.
           </p>
 
           <div className="auth-benefit">
@@ -146,41 +136,79 @@ const handleSubmit = async (e) => {
             <UserPlus size={20} />
             <span>Connect directly with property owners</span>
           </div>
-
         </div>
 
         {/* Registration Form */}
-
         <div className="auth-form-container">
-
           <div className="auth-form-heading">
             <h2>Create Your Account</h2>
-            <p>Enter your information to get started.</p>
+            <p>Choose your role and continue with Google or email.</p>
           </div>
 
-          {error && (
-            <div className="auth-error">
-              {error}
-            </div>
-          )}
+          {error && <div className="auth-error">{error}</div>}
+          {success && <div className="auth-success">{success}</div>}
 
-          {success && (
-            <div className="auth-success">
-              {success}
+          {/* Account Type (shared by Google & Email registration) */}
+          <div className="form-group">
+            <label>Select Account Type</label>
+            <div className="account-type-options">
+              <button
+                type="button"
+                className={
+                  formData.role === "user"
+                    ? "account-type-card selected"
+                    : "account-type-card"
+                }
+                onClick={() =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    role: "user",
+                  }))
+                }
+              >
+                <User size={22} />
+                <strong>Tenant</strong>
+                <span>Find rental homes</span>
+              </button>
+
+              <button
+                type="button"
+                className={
+                  formData.role === "owner"
+                    ? "account-type-card selected"
+                    : "account-type-card"
+                }
+                onClick={() =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    role: "owner",
+                  }))
+                }
+              >
+                <Building2 size={22} />
+                <strong>Owner</strong>
+                <span>List your properties</span>
+              </button>
             </div>
-          )}
+          </div>
+
+          <GoogleAuthButton
+            role={formData.role}
+            text="signup_with"
+            onError={(msg) => setError(msg)}
+          />
+
+          <div className="auth-divider">
+            <span>or register with email</span>
+          </div>
 
           <form onSubmit={handleSubmit}>
-
-            {/* Full Name */}
-
             <div className="form-group">
-              <label>Full Name</label>
-
+              <label htmlFor="reg-name">Full Name</label>
               <div className="auth-input-wrapper">
                 <User size={19} />
-
                 <input
+                  id="reg-name"
                   type="text"
                   name="fullName"
                   placeholder="Enter your full name"
@@ -191,15 +219,12 @@ const handleSubmit = async (e) => {
               </div>
             </div>
 
-            {/* Email */}
-
             <div className="form-group">
-              <label>Email Address</label>
-
+              <label htmlFor="reg-email">Email Address</label>
               <div className="auth-input-wrapper">
                 <Mail size={19} />
-
                 <input
+                  id="reg-email"
                   type="email"
                   name="email"
                   placeholder="Enter your email"
@@ -210,15 +235,12 @@ const handleSubmit = async (e) => {
               </div>
             </div>
 
-            {/* Phone */}
-
             <div className="form-group">
-              <label>Mobile Number</label>
-
+              <label htmlFor="reg-phone">Mobile Number</label>
               <div className="auth-input-wrapper">
                 <Phone size={19} />
-
                 <input
+                  id="reg-phone"
                   type="tel"
                   name="phone"
                   placeholder="10-digit mobile number"
@@ -230,63 +252,12 @@ const handleSubmit = async (e) => {
               </div>
             </div>
 
-            {/* Account Type */}
-
             <div className="form-group">
-              <label>Select Account Type</label>
-
-              <div className="account-type-options">
-
-                <button
-                  type="button"
-                  className={
-                    formData.role === "user"
-                      ? "account-type-card selected"
-                      : "account-type-card"
-                  }
-                  onClick={() =>
-                    setFormData((previous) => ({
-                      ...previous,
-                      role: "user",
-                    }))
-                  }
-                >
-                  <User size={22} />
-                  <strong>Tenant</strong>
-                  <span>Find rental homes</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    formData.role === "owner"
-                      ? "account-type-card selected"
-                      : "account-type-card"
-                  }
-                  onClick={() =>
-                    setFormData((previous) => ({
-                      ...previous,
-                      role: "owner",
-                    }))
-                  }
-                >
-                  <Building2 size={22} />
-                  <strong>Owner</strong>
-                  <span>List your properties</span>
-                </button>
-
-              </div>
-            </div>
-
-            {/* Password */}
-
-            <div className="form-group">
-              <label>Password</label>
-
+              <label htmlFor="reg-password">Password</label>
               <div className="auth-input-wrapper">
                 <Lock size={19} />
-
                 <input
+                  id="reg-password"
                   type={showPassword ? "text" : "password"}
                   name="password"
                   placeholder="Create a password"
@@ -294,54 +265,43 @@ const handleSubmit = async (e) => {
                   onChange={handleChange}
                   required
                 />
-
                 <button
                   type="button"
                   className="password-toggle"
-                  onClick={() =>
-                    setShowPassword(!showPassword)
-                  }
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword
-                    ? <EyeOff size={19} />
-                    : <Eye size={19} />}
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
               </div>
             </div>
 
-            {/* Confirm Password */}
-
             <div className="form-group">
-              <label>Confirm Password</label>
-
+              <label htmlFor="reg-confirm-password">Confirm Password</label>
               <div className="auth-input-wrapper">
                 <Lock size={19} />
-
                 <input
-                  type={
-                    showConfirmPassword
-                      ? "text"
-                      : "password"
-                  }
+                  id="reg-confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
                   name="confirmPassword"
                   placeholder="Confirm your password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   required
                 />
-
                 <button
                   type="button"
                   className="password-toggle"
-                  onClick={() =>
-                    setShowConfirmPassword(
-                      !showConfirmPassword
-                    )
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={
+                    showConfirmPassword ? "Hide password" : "Show password"
                   }
                 >
-                  {showConfirmPassword
-                    ? <EyeOff size={19} />
-                    : <Eye size={19} />}
+                  {showConfirmPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
                 </button>
               </div>
             </div>
@@ -351,20 +311,15 @@ const handleSubmit = async (e) => {
               className="btn btn-primary auth-submit"
               disabled={loading}
             >
-              {loading
-                ? "Creating Account..."
-                : "Create Account"}
-
+              {loading ? "Creating Account..." : "Create Account"}
               <UserPlus size={18} />
             </button>
-
           </form>
 
           <p className="auth-switch">
             Already have an account?
             <Link to="/login"> Login</Link>
           </p>
-
         </div>
       </div>
     </main>

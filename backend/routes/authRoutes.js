@@ -3,6 +3,7 @@ const express = require("express");
 const {
     registerUser,
     loginUser,
+    googleAuth,
     getUserProfile,
     updateUserProfile,
 } = require("../controllers/authController");
@@ -16,6 +17,8 @@ const router = express.Router();
 router.post("/register", registerUser);
 
 router.post("/login", loginUser);
+
+router.post("/google", googleAuth);
 
 router.get("/profile", protect, getUserProfile);
 

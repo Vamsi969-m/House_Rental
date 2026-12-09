@@ -3,9 +3,25 @@ const express = require("express");
 const multer = require("multer");
 
 const router = express.Router();
+const allowedMimeTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 10 },
+  fileFilter: (req, file, cb) => {
+    if (allowedMimeTypes.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+
+    const error = new Error("Only JPG, PNG, and WebP images are allowed");
+    error.statusCode = 400;
+    cb(error);
+  },
 });
 
 const { 

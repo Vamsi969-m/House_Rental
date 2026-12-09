@@ -1,4 +1,5 @@
-const Inquiry = require("../models/Inquiry");
+const mongoose = require("mongoose");
+const House_Inquiry = require("../models/Inquiry");
 const Property = require("../models/Property");
 
 const createInquiry = async (req, res) => {
@@ -8,6 +9,12 @@ const createInquiry = async (req, res) => {
     if (!propertyId || !message || !String(message).trim()) {
       return res.status(400).json({
         message: "Property and message are required",
+      });
+    }
+
+    if (!mongoose.isValidObjectId(propertyId)) {
+      return res.status(400).json({
+        message: "Invalid property ID",
       });
     }
 
@@ -29,7 +36,7 @@ const createInquiry = async (req, res) => {
       });
     }
 
-    const inquiry = await Inquiry.create({
+    const inquiry = await House_Inquiry.create({
       property: property._id,
       tenant: req.user._id,
       owner: property.owner,
@@ -51,8 +58,8 @@ const createInquiry = async (req, res) => {
 
 const getReceivedInquiries = async (req, res) => {
   try {
-    const inquiries = await Inquiry.find({ owner: req.user._id })
-      .populate("property", "title address monthlyRent images")
+    const inquiries = await House_Inquiry.find({ owner: req.user._id })
+      .populate("property", "title address monthlyRent images availabilityStatus")
       .populate("tenant", "fullName email phone")
       .sort({ createdAt: -1 });
 
@@ -67,8 +74,9 @@ const getReceivedInquiries = async (req, res) => {
 
 const getSentInquiries = async (req, res) => {
   try {
-    const inquiries = await Inquiry.find({ tenant: req.user._id })
-      .populate("property", "title address monthlyRent images")
+    const inquiries = await House_Inquiry.find({ tenant: req.user._id })
+      .populate("property", "title address monthlyRent images availabilityStatus")
+      .populate("owner", "fullName email phone")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({ inquiries });
@@ -85,11 +93,15 @@ const updateInquiryStatus = async (req, res) => {
     const { status } = req.body || {};
     const allowed = ["New", "Read", "Closed"];
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid inquiry ID" });
+    }
+
     if (!allowed.includes(status)) {
       return res.status(400).json({ message: "Invalid inquiry status" });
     }
 
-    const inquiry = await Inquiry.findOne({
+    const inquiry = await House_Inquiry.findOne({
       _id: req.params.id,
       owner: req.user._id,
     });

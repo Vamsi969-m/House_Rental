@@ -38,6 +38,7 @@ function PropertyCard({ property }) {
       const next = toggleCompareId(_id);
       setCompared(next.includes(_id));
       setCompareMessage("");
+      window.dispatchEvent(new Event("rentnest:compare-updated"));
     } catch (error) {
       setCompareMessage(error.message);
     }

@@ -1,12 +1,13 @@
-
 import { useState } from "react";
 import { Flag } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { useNavigate } from "react-router-dom";
 
 function ReportProperty({ propertyId }) {
   const { isAuthenticated } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [reason, setReason] = useState("");
@@ -17,12 +18,13 @@ function ReportProperty({ propertyId }) {
     e.preventDefault();
 
     if (!isAuthenticated) {
+      toast.info("Please login to report a listing.");
       navigate("/login");
       return;
     }
 
     if (!reason) {
-      alert("Please select a report reason.");
+      toast.error("Please select a report reason.");
       return;
     }
 
@@ -35,13 +37,12 @@ function ReportProperty({ propertyId }) {
         description,
       });
 
-      alert("Your report has been submitted successfully.");
+      toast.success("Your report has been submitted for admin review.");
       setReason("");
       setDescription("");
     } catch (error) {
-      alert(
-        error.response?.data?.message ||
-        "Unable to submit your report."
+      toast.error(
+        error.response?.data?.message || "Unable to submit your report."
       );
     } finally {
       setLoading(false);
@@ -73,9 +74,7 @@ function ReportProperty({ propertyId }) {
           <option value="other">Other</option>
         </select>
 
-        <label htmlFor="reportDescription">
-          Additional Details
-        </label>
+        <label htmlFor="reportDescription">Additional Details</label>
 
         <textarea
           id="reportDescription"

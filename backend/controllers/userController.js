@@ -1,10 +1,10 @@
 const mongoose = require("mongoose");
 const Property = require("../models/Property");
-const User = require("../models/User");
+const House_Rental_User = require("../models/User");
 
 const getFavoriteProperties = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).populate({
+    const user = await House_Rental_User.findById(req.user._id).populate({
       path: "favorites",
       match: {
         approvalStatus: "Approved",
@@ -51,7 +51,7 @@ const addFavoriteProperty = async (req, res) => {
       });
     }
 
-    await User.findByIdAndUpdate(req.user._id, {
+    await House_Rental_User.findByIdAndUpdate(req.user._id, {
       $addToSet: { favorites: property._id },
     });
 
@@ -74,7 +74,7 @@ const removeFavoriteProperty = async (req, res) => {
       return res.status(400).json({ message: "Invalid property ID" });
     }
 
-    await User.findByIdAndUpdate(req.user._id, {
+    await House_Rental_User.findByIdAndUpdate(req.user._id, {
       $pull: { favorites: propertyId },
     });
 
@@ -91,7 +91,7 @@ const removeFavoriteProperty = async (req, res) => {
 
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find()
+    const users = await House_Rental_User.find()
       .select("-password")
       .sort({ createdAt: -1 });
 
@@ -109,6 +109,10 @@ const updateUserRole = async (req, res) => {
     const { role } = req.body || {};
     const allowedRoles = ["user", "owner", "admin"];
 
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ message: "Invalid role" });
     }
@@ -119,7 +123,7 @@ const updateUserRole = async (req, res) => {
       });
     }
 
-    const user = await User.findById(req.params.id);
+    const user = await House_Rental_User.findById(req.params.id);
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });

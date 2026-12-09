@@ -1,14 +1,13 @@
-
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
 } from "react";
+import api from "../services/api";
 
 const AuthContext = createContext(null);
-
-const API_URL = "http://localhost:5000/api/auth";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -25,113 +24,151 @@ export function AuthProvider({ children }) {
 
   const [loading, setLoading] = useState(true);
 
-  // Check whether the saved token is still valid.
+  const persistSession = useCallback((nextToken, nextUser) => {
+    localStorage.setItem("token", nextToken);
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setToken(nextToken);
+    setUser(nextUser);
+  }, []);
+
+  const clearSession = useCallback(() => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setToken(null);
+    setUser(null);
+  }, []);
+
   useEffect(() => {
+    const handleUnauthorized = () => {
+      clearSession();
+    };
+
+    window.addEventListener("rentnest:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("rentnest:unauthorized", handleUnauthorized);
+    };
+  }, [clearSession]);
+
+  // Verify saved token and hydrate user profile + favorites.
+  useEffect(() => {
+    let active = true;
+
     const verifyUser = async () => {
-      if (!token) {
-        setLoading(false);
+      const savedToken = localStorage.getItem("token");
+      if (!savedToken) {
+        if (active) setLoading(false);
         return;
       }
 
       try {
-        const response = await fetch(`${API_URL}/profile`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const response = await api.get("/auth/profile");
+        const currentUser = response.data.user || response.data;
 
-        if (!response.ok) {
-          throw new Error("Session expired");
+        if (active) {
+          setUser(currentUser);
+          localStorage.setItem("user", JSON.stringify(currentUser));
         }
-
-        const data = await response.json();
-
-        const currentUser = data.user || data;
-
-        setUser(currentUser);
-        localStorage.setItem(
-          "user",
-          JSON.stringify(currentUser)
-        );
       } catch {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-
-        setToken(null);
-        setUser(null);
+        if (active) {
+          clearSession();
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     verifyUser();
-  }, []);
 
-  // Login
+    return () => {
+      active = false;
+    };
+  }, [clearSession]);
+
   const login = async (email, password) => {
-    const response = await fetch(`${API_URL}/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Login failed");
-    }
-
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-
-    setToken(data.token);
-    setUser(data.user);
-
-    return data.user;
-  };
-
-  // Register
-  const register = async (userData) => {
-    const response = await fetch(`${API_URL}/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(userData),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
+    try {
+      const response = await api.post("/auth/login", { email, password });
+      const data = response.data;
+      persistSession(data.token, data.user);
+      return data.user;
+    } catch (err) {
       throw new Error(
-        data.message || "Registration failed"
+        err.response?.data?.message || err.message || "Login failed"
       );
     }
-
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-
-    setToken(data.token);
-    setUser(data.user);
-
-    return data.user;
   };
 
-  // Logout
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    setToken(null);
-    setUser(null);
+  const register = async (userData) => {
+    try {
+      const response = await api.post("/auth/register", userData);
+      const data = response.data;
+      persistSession(data.token, data.user);
+      return data.user;
+    } catch (err) {
+      throw new Error(
+        err.response?.data?.message || err.message || "Registration failed"
+      );
+    }
   };
 
-  const updateUser = (nextUser) => {
+  const googleLogin = async (credential, role = "user") => {
+    try {
+      const response = await api.post("/auth/google", { credential, role });
+      const data = response.data;
+      persistSession(data.token, data.user);
+      return data;
+    } catch (err) {
+      throw new Error(
+        err.response?.data?.message || err.message || "Google sign-in failed"
+      );
+    }
+  };
+
+  const logout = useCallback(() => {
+    clearSession();
+  }, [clearSession]);
+
+  const updateUser = useCallback((nextUser) => {
     setUser(nextUser);
     localStorage.setItem("user", JSON.stringify(nextUser));
-  };
+  }, []);
+
+  const isFavoriteProperty = useCallback(
+    (propertyId) => {
+      if (!propertyId || !user?.favorites) return false;
+      return user.favorites.includes(propertyId);
+    },
+    [user]
+  );
+
+  const toggleFavorite = useCallback(
+    async (propertyId) => {
+      const currentlyFavorite = isFavoriteProperty(propertyId);
+      if (currentlyFavorite) {
+        await api.delete(`/users/favorites/${propertyId}`);
+      } else {
+        await api.post(`/users/favorites/${propertyId}`);
+      }
+
+      setUser((previous) => {
+        if (!previous) return previous;
+        const currentFavorites = Array.isArray(previous.favorites)
+          ? previous.favorites
+          : [];
+        const nextFavorites = currentlyFavorite
+          ? currentFavorites.filter((id) => id !== propertyId)
+          : [...new Set([...currentFavorites, propertyId])];
+
+        const updated = { ...previous, favorites: nextFavorites };
+        localStorage.setItem("user", JSON.stringify(updated));
+        return updated;
+      });
+
+      return !currentlyFavorite;
+    },
+    [isFavoriteProperty]
+  );
 
   const value = {
     user,
@@ -140,8 +177,11 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(token && user),
     login,
     register,
+    googleLogin,
     logout,
     updateUser,
+    isFavoriteProperty,
+    toggleFavorite,
   };
 
   return (
@@ -151,14 +191,11 @@ export function AuthProvider({ children }) {
   );
 }
 
-// Custom hook for accessing authentication.
 export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
-    throw new Error(
-      "useAuth must be used inside AuthProvider"
-    );
+    throw new Error("useAuth must be used inside AuthProvider");
   }
 
   return context;

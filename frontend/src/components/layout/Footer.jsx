@@ -1,18 +1,12 @@
-
 import { Link } from "react-router-dom";
-import {
-  Building2,
-  MapPin,
-  Phone,
-  Mail,
-} from "lucide-react";
+import { Building2, MapPin, Phone, Mail } from "lucide-react";
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 function Footer() {
   return (
     <footer className="footer">
-
       <div className="container footer-container">
-
         {/* Brand Information */}
         <div className="footer-section">
           <Link to="/" className="footer-logo">
@@ -20,10 +14,11 @@ function Footer() {
             Rent<span>Nest</span>
           </Link>
 
-          <p>
-            Find your perfect rental home with RentNest.
-            Explore properties and connect directly with property owners.
-          </p>
+          <span className="footer-tagline">
+            Find your perfect rental home with RentNest. Explore verified
+            properties and connect directly with property owners — no
+            brokerage, no middlemen.
+          </span>
         </div>
 
         {/* Quick Links */}
@@ -55,16 +50,12 @@ function Footer() {
             Support information coming soon
           </p>
         </div>
-
       </div>
 
-      <div className="footer-bottom">
-        <p>
-          © {new Date().getFullYear()} RentNest.
-          All rights reserved.
-        </p>
+      <div className="container footer-bottom">
+        <p>© {CURRENT_YEAR} RentNest. All rights reserved.</p>
+        <p>Built for renters and property owners across India.</p>
       </div>
-
     </footer>
   );
 }

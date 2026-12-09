@@ -148,8 +148,18 @@ function Home() {
             </form>
 
             <div className="hero-note">
-              <ShieldCheck size={17} />
-              Explore approved property listings
+              <span>
+                <ShieldCheck size={17} />
+                Admin-approved listings
+              </span>
+              <span>
+                <Headphones size={17} />
+                Direct owner contact
+              </span>
+              <span>
+                <KeyRound size={17} />
+                Zero brokerage
+              </span>
             </div>
 
           </div>
@@ -164,7 +174,7 @@ function Home() {
               <Building2 size={20} />
               <div>
                 <strong>Find Your Next Home</strong>
-                <p>Explore rental properties</p>
+                <p>Verified rentals across India</p>
               </div>
             </div>
           </div>

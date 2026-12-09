@@ -4,12 +4,12 @@ const reportSchema = new mongoose.Schema(
   {
     property: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Property",
+      ref: "House_Property",
       required: true,
     },
     reporter: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: "House_Rental_User",
       required: true,
     },
     reason: {
@@ -39,4 +39,4 @@ const reportSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Report", reportSchema);
+module.exports = mongoose.model("House_Report", reportSchema);
